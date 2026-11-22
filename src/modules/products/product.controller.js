@@ -79,11 +79,17 @@ export const createProduct = async (req, res, next) => {
       "originalPrice",
       "isFeatured",
       "stock",
+      "includedItems",
     ];
 
     const data = Object.fromEntries(
       Object.entries(req.body).filter(([key]) => allowedFields.includes(key)),
     );
+
+    console.log("CREATE PRODUCT INCLUDED ITEMS:", {
+  received: req.body.includedItems,
+  filtered: data.includedItems,
+});
 
     const imageAssets = await verifyProductImages(
       req.body.imagePublicIds ?? [],
@@ -115,11 +121,18 @@ export const updateProduct = async (req, res, next) => {
       "originalPrice",
       "isFeatured",
       "stock",
+      "includedItems",
     ];
 
     const data = Object.fromEntries(
       Object.entries(req.body).filter(([key]) => allowedFields.includes(key)),
     );
+
+    // Temporary debugging
+    console.log("INCLUDED ITEMS DEBUG:", {
+      received: req.body.includedItems,
+      filtered: data.includedItems,
+    });
 
     const existingProduct = await Product.findById(req.params.id);
 

@@ -60,6 +60,16 @@ const productSchema = new mongoose.Schema(
       default: [],
     },
 
+    includedItems: {
+      type: [
+        {
+          en: { type: String, trim: true },
+          ar: { type: String, trim: true },
+        },
+      ],
+      default: [],
+    },
+
     rating: {
       type: Number,
       default: 0,
