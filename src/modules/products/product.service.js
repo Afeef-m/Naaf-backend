@@ -3,46 +3,88 @@ import Product from "./product.model.js";
 import mongoose from "mongoose";
 
 export const getAllProducts = async (query) => {
-  const page = parseInt(query.page) || 1;
-  const limit = parseInt(query.limit) || 10;
-  const skip = (page - 1) * limit;
+  const page = Math.max(1, parseInt(query.page, 10) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(query.limit, 10) || 10));
 
+  const skip = (page - 1) * limit;
   const filter = {};
 
+  // Search English and Arabic product names
+  if (query.search?.trim()) {
+    const search = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    filter.$or = [
+      { "name.en": { $regex: search, $options: "i" } },
+      { "name.ar": { $regex: search, $options: "i" } },
+    ];
+  }
+
+  // Category filter
   if (query.category) {
+    if (!mongoose.isValidObjectId(query.category)) {
+      throw new Error("Invalid category ID");
+    }
+
     filter.category = query.category;
   }
 
-  if (query.minPrice || query.maxPrice) {
+  // Price filter
+  const minPrice =
+    query.minPrice !== undefined && query.minPrice !== ""
+      ? Number(query.minPrice)
+      : undefined;
+
+  const maxPrice =
+    query.maxPrice !== undefined && query.maxPrice !== ""
+      ? Number(query.maxPrice)
+      : undefined;
+
+  if (
+    (minPrice !== undefined && (!Number.isFinite(minPrice) || minPrice < 0)) ||
+    (maxPrice !== undefined && (!Number.isFinite(maxPrice) || maxPrice < 0))
+  ) {
+    throw new Error("Invalid price range");
+  }
+
+  if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+    throw new Error("Minimum price cannot exceed maximum price");
+  }
+
+  if (minPrice !== undefined || maxPrice !== undefined) {
     filter.price = {};
-    if (query.minPrice) filter.price.$gte = Number(query.minPrice);
-    if (query.maxPrice) filter.price.$lte = Number(query.maxPrice);
+
+    if (minPrice !== undefined) filter.price.$gte = minPrice;
+    if (maxPrice !== undefined) filter.price.$lte = maxPrice;
   }
 
-  let sort = {};
-  if (query.sort) {
-    const order = query.order === "desc" ? -1 : 1;
-    sort[query.sort] = order;
-  } else {
-    sort.createdAt = -1;
-  }
+  // Sorting: only allow supported fields
+  const allowedSortFields = ["price", "createdAt"];
+  const sortField = allowedSortFields.includes(query.sort)
+    ? query.sort
+    : "createdAt";
 
-  const products = await Product.find(filter)
-  .populate("category", "name slug")
-    .sort(sort)
-    .skip(skip)
-    .limit(limit)
-    .lean();
+  const sortOrder = query.order === "asc" ? 1 : -1;
+  const sort = { [sortField]: sortOrder };
 
-  const total = await Product.countDocuments(filter);
+  const [products, total] = await Promise.all([
+    Product.find(filter)
+      .populate("category", "name slug")
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+
+    Product.countDocuments(filter),
+  ]);
 
   return {
     products,
     pagination: {
       total,
       page,
-      pages: Math.ceil(total / limit)
-    }
+      limit,
+      pages: Math.ceil(total / limit),
+    },
   };
 };
 
@@ -59,11 +101,8 @@ export const getProductBySlug = async (slug) => {
 };
 
 export const getFeaturedProducts = async () => {
-  return await Product.find({ isFeatured: true })
-    .limit(8)
-    .lean();
+  return await Product.find({ isFeatured: true }).limit(8).lean();
 };
-
 
 export const createProduct = async (data) => {
   if (data.category && !mongoose.isValidObjectId(data.category)) {
@@ -80,10 +119,7 @@ export const updateProduct = async (id, data) => {
     throw new Error("Invalid product ID");
   }
 
-  if (
-    data.category &&
-    !mongoose.isValidObjectId(data.category)
-  ) {
+  if (data.category && !mongoose.isValidObjectId(data.category)) {
     throw new Error("Invalid category ID");
   }
 

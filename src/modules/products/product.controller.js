@@ -27,11 +27,6 @@ const cleanupCloudinaryAssets = async (assets = []) => {
 export const getProducts = async (req, res, next) => {
   try {
     const result = await productService.getAllProducts(req.query);
-    console.log("PRODUCT DATABASE CHECK:", {
-      database: mongoose.connection.name,
-      collection: "products",
-      total: result.pagination.total,
-    });
 
     res.json({
       success: true,
@@ -86,11 +81,6 @@ export const createProduct = async (req, res, next) => {
       Object.entries(req.body).filter(([key]) => allowedFields.includes(key)),
     );
 
-    console.log("CREATE PRODUCT INCLUDED ITEMS:", {
-  received: req.body.includedItems,
-  filtered: data.includedItems,
-});
-
     const imageAssets = await verifyProductImages(
       req.body.imagePublicIds ?? [],
     );
@@ -127,12 +117,6 @@ export const updateProduct = async (req, res, next) => {
     const data = Object.fromEntries(
       Object.entries(req.body).filter(([key]) => allowedFields.includes(key)),
     );
-
-    // Temporary debugging
-    console.log("INCLUDED ITEMS DEBUG:", {
-      received: req.body.includedItems,
-      filtered: data.includedItems,
-    });
 
     const existingProduct = await Product.findById(req.params.id);
 
